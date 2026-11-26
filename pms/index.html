@@ -1,0 +1,1713 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attendance Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════
+   TOKENS
+═══════════════════════════════════════════════ */
+:root {
+  --font: 'Inter', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', 'Consolas', monospace;
+  --r: 12px; --r-sm: 8px; --r-xs: 5px;
+  --panel-w: 288px;
+  --tr: 0.15s ease;
+}
+[data-theme="dark"] {
+  --bg:         #090d13;
+  --bg2:        #0e1420;
+  --surf:       #111827;
+  --surf2:      #182032;
+  --brd:        rgba(255,255,255,0.08);
+  --brd2:       rgba(255,255,255,0.14);
+  --txt:        #e2e8f0;
+  --txt2:       #8b949e;
+  --txt3:       #3d4d60;
+  --acc:        #3b82f6;
+  --acc2:       #1d4ed8;
+  --acc-bg:     rgba(59,130,246,0.1);
+  --acc-glow:   rgba(59,130,246,0.2);
+  --grn:        #22c55e;
+  --grn-bg:     rgba(34,197,94,0.1);
+  --red:        #ef4444;
+  --red-bg:     rgba(239,68,68,0.1);
+  --amb:        #f59e0b;
+  --amb-bg:     rgba(245,158,11,0.1);
+  --sha:        0 4px 20px rgba(0,0,0,0.5);
+  --sha2:       0 10px 40px rgba(0,0,0,0.6);
+}
+[data-theme="light"] {
+  --bg:         #f1f5f9;
+  --bg2:        #e8edf5;
+  --surf:       #ffffff;
+  --surf2:      #f8fafc;
+  --brd:        rgba(0,0,0,0.08);
+  --brd2:       rgba(0,0,0,0.15);
+  --txt:        #1e293b;
+  --txt2:       #64748b;
+  --txt3:       #cbd5e1;
+  --acc:        #2563eb;
+  --acc2:       #1d4ed8;
+  --acc-bg:     rgba(37,99,235,0.08);
+  --acc-glow:   rgba(37,99,235,0.15);
+  --grn:        #16a34a;
+  --grn-bg:     rgba(22,163,74,0.08);
+  --red:        #dc2626;
+  --red-bg:     rgba(220,38,38,0.08);
+  --amb:        #d97706;
+  --amb-bg:     rgba(217,119,6,0.08);
+  --sha:        0 2px 12px rgba(0,0,0,0.07);
+  --sha2:       0 8px 32px rgba(0,0,0,0.12);
+}
+
+/* ═══════════════════════════════════════════════
+   RESET
+═══════════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px;scroll-behavior:smooth}
+body{
+  font-family:var(--font);background:var(--bg);color:var(--txt);
+  min-height:100vh;line-height:1.55;-webkit-font-smoothing:antialiased;
+  transition:background var(--tr),color var(--tr);
+}
+button{font-family:var(--font)}
+input{font-family:var(--font)}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:var(--brd2);border-radius:999px}
+
+/* ═══════════════════════════════════════════════
+   LAYOUT  –  two-column with slide-in panel
+═══════════════════════════════════════════════ */
+.shell{
+  display:flex;
+  min-height:100vh;
+  position:relative;
+}
+
+/* ── Main scroll area ── */
+.main{
+  flex:1 1 auto;
+  min-width:0;
+  padding:1.1rem 1.25rem 2rem;
+  /* reserve space when panel is open (desktop) */
+  transition:padding-right var(--tr);
+}
+@media(min-width:860px){
+  .shell.panel-open .main{padding-right:calc(var(--panel-w) + 1.25rem)}
+}
+
+/* ── Fixed right panel ── */
+.panel{
+  position:fixed;
+  top:0;right:0;
+  width:var(--panel-w);
+  height:100vh;
+  background:var(--surf);
+  border-left:1px solid var(--brd);
+  box-shadow:-4px 0 24px rgba(0,0,0,0.15);
+  display:flex;flex-direction:column;
+  overflow-y:auto;
+  z-index:200;
+  transform:translateX(100%);
+  transition:transform 0.22s cubic-bezier(0.4,0,0.2,1),background var(--tr);
+}
+.panel.open{transform:translateX(0)}
+
+/* Mobile overlay */
+.panel-overlay{
+  display:none;
+  position:fixed;inset:0;
+  background:rgba(0,0,0,0.5);
+  z-index:199;
+  backdrop-filter:blur(2px);
+}
+@media(max-width:859px){
+  .panel-overlay.show{display:block}
+}
+
+/* ═══════════════════════════════════════════════
+   TOPBAR
+═══════════════════════════════════════════════ */
+.topbar{
+  display:flex;align-items:center;gap:.6rem;
+  margin-bottom:1rem;flex-wrap:wrap;
+}
+.topbar-title{flex:1;min-width:0}
+.topbar-title h1{
+  font-size:1.35rem;font-weight:800;letter-spacing:-.025em;
+  color:var(--txt);line-height:1.2;
+}
+.topbar-title .sub{font-size:.8rem;color:var(--txt2);margin-top:1px}
+.viewing-user{display:block;margin-top:.15rem;color:var(--txt2);font-size:.78rem;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.leave-focus{display:grid;grid-template-columns:148px minmax(0,1fr) minmax(0,.78fr);align-items:center;gap:1.5rem;margin-bottom:1rem;padding:1.25rem 1.5rem;min-height:190px;border:1px solid var(--brd);border-radius:var(--r-lg);background:linear-gradient(115deg,var(--surf2),var(--surf));}
+.focus-ring{--progress:0%;width:132px;height:132px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--acc) var(--progress),var(--brd2) 0);}
+.focus-ring-core{width:106px;height:106px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--surf);}
+.focus-ring-core strong{font-size:1.7rem;line-height:1;font-weight:800;color:var(--txt)}
+.focus-ring-core span{font-size:.68rem;color:var(--txt2);margin-top:.3rem}
+.focus-remaining,.focus-finish{display:flex;flex-direction:column;min-width:0}
+.focus-finish{border-left:1px solid var(--brd);padding-left:1.5rem}
+.focus-label{font-size:.72rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--txt2)}
+.focus-remaining strong,.focus-finish strong{font-family:var(--mono);font-size:clamp(2.1rem,5vw,3.6rem);font-weight:800;line-height:1.15;letter-spacing:.015em;white-space:nowrap;color:var(--txt)}
+.focus-remaining strong{color:var(--acc)}
+.focus-finish strong{color:var(--grn)}
+.focus-caption{font-size:.75rem;color:var(--txt2);margin-top:.25rem}
+.day-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.65rem}
+.day-stats .sc{min-width:0;padding:.8rem .9rem}
+.day-stats .sc-val{font-size:clamp(1rem,1.5vw,1.3rem);white-space:nowrap}
+.day-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin-top:.85rem;padding:.7rem .1rem;border-top:1px solid var(--brd)}
+.day-meta>div{display:flex;flex-direction:column;gap:.2rem;min-width:0}
+.day-meta span{font-size:.67rem;font-weight:600;color:var(--txt2);text-transform:uppercase;letter-spacing:.06em}
+.day-meta strong{font-family:var(--mono);font-size:.88rem;color:var(--txt);white-space:nowrap}
+.activity-grid{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);align-items:start;gap:1.5rem}
+.activity-grid>.card{min-width:0;height:100%}
+.activity-grid>.card+.card{margin-top:0}
+.activity-grid.no-punches{grid-template-columns:1fr}
+.punch-card .punch-sec{margin:0;padding:0;border:0}
+.punch-table-wrap{max-width:100%;overflow-x:auto}
+.app-footer{padding:1.2rem .25rem .4rem;text-align:center;color:var(--txt3);font-size:.72rem;letter-spacing:.02em}
+@media(max-width:1050px){.activity-grid{grid-template-columns:1fr}.activity-grid>.card{height:auto}}
+@media(max-width:700px){.leave-focus{grid-template-columns:82px minmax(0,1fr);gap:.8rem;padding:1rem;min-height:0}.focus-ring{width:76px;height:76px}.focus-ring-core{width:62px;height:62px}.focus-ring-core strong{font-size:1.2rem}.focus-finish{grid-column:2;border-left:0;border-top:1px solid var(--brd);padding: .75rem 0 0}.focus-remaining strong,.focus-finish strong{font-size:clamp(1.8rem,8vw,2.7rem)}.day-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:440px){.day-meta{grid-template-columns:1fr 1fr}.day-meta>div:last-child{grid-column:1/-1}.focus-remaining strong,.focus-finish strong{font-size:1.8rem}}
+.topbar-tools{display:flex;align-items:center;gap:.4rem;flex-wrap:nowrap}
+
+/* ── Toolbar buttons ── */
+.tbtn{
+  display:inline-flex;align-items:center;justify-content:center;
+  height:32px;min-width:32px;padding:0 .6rem;gap:.35rem;
+  border-radius:var(--r-sm);border:1px solid var(--brd);
+  background:var(--surf);color:var(--txt2);
+  font-size:.75rem;font-weight:600;cursor:pointer;
+  transition:all var(--tr);white-space:nowrap;
+}
+.tbtn:hover{border-color:var(--brd2);color:var(--txt);background:var(--surf2)}
+.tbtn svg{width:13px;height:13px;flex-shrink:0}
+.tbtn.active{background:var(--acc-bg);border-color:var(--acc);color:var(--acc)}
+.tbtn.icon-only{padding:0;width:32px}
+
+/* Segmented */
+.seg{display:inline-flex;border:1px solid var(--brd);border-radius:var(--r-sm);overflow:hidden;background:var(--surf2)}
+.seg .tbtn{border:none;border-radius:0}
+.seg .tbtn+.tbtn{border-left:1px solid var(--brd)}
+.seg .tbtn.active{background:var(--acc);color:#fff;border-color:var(--acc)}
+
+/* ═══════════════════════════════════════════════
+   CARDS
+═══════════════════════════════════════════════ */
+.card{
+  background:var(--surf);border:1px solid var(--brd);
+  border-radius:var(--r);padding:1rem 1.1rem;
+  box-shadow:var(--sha);
+  transition:border-color var(--tr),background var(--tr);
+}
+.card+.card{margin-top:.75rem}
+.card-hd{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:.5rem;margin-bottom:.85rem;flex-wrap:wrap;
+}
+.card-title{
+  font-size:.65rem;font-weight:700;text-transform:uppercase;
+  letter-spacing:.1em;color:var(--txt2);
+}
+
+/* ═══════════════════════════════════════════════
+   TODAY – 3-col grid that collapses
+═══════════════════════════════════════════════ */
+.today-grid{
+  display:grid;
+  grid-template-columns:200px 1fr 160px;
+  gap:1rem;
+  align-items:start;
+}
+@media(max-width:780px){
+  .today-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:520px){
+  .today-grid{grid-template-columns:1fr}
+}
+
+/* Info list (left / right col) */
+.info-list{display:flex;flex-direction:column}
+.info-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:.42rem 0;border-bottom:1px solid var(--brd);gap:.5rem;
+}
+.info-row:last-child{border-bottom:none}
+.il{font-size:.8rem;color:var(--txt2);font-weight:500}
+.iv{
+  font-size:.875rem;font-weight:600;font-family:var(--mono);
+  letter-spacing:.03em;color:var(--txt);
+}
+.iv.live{color:var(--acc)}
+
+/* ── Stat cards (3 across) ── */
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+@media(max-width:420px){.stat-row{grid-template-columns:1fr}}
+
+.sc{
+  background:var(--surf2);border:1px solid var(--brd);
+  border-radius:var(--r-sm);padding:.75rem .85rem;
+  display:flex;flex-direction:column;gap:.3rem;
+  transition:border-color var(--tr);
+}
+.sc:hover{border-color:var(--brd2)}
+.sc.hi{border-color:var(--acc);background:var(--acc-bg)}
+.sc-lbl{
+  font-size:.62rem;font-weight:700;text-transform:uppercase;
+  letter-spacing:.1em;color:var(--txt2);
+  display:flex;align-items:center;gap:.3rem;
+}
+.sc.hi .sc-lbl{color:var(--acc)}
+.sc-val{
+  font-size:1.2rem;font-weight:700;font-family:var(--mono);
+  color:var(--txt);letter-spacing:-.01em;
+}
+.sc.hi .sc-val{color:var(--acc)}
+
+/* ── Progress ── */
+.prog-wrap{margin-top:.7rem}
+.prog-meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:.35rem}
+.prog-lbl{font-size:.72rem;color:var(--txt2);font-weight:500}
+.prog-pct{font-size:.72rem;font-weight:700;font-family:var(--mono);color:var(--acc)}
+.prog-track{height:5px;background:var(--brd);border-radius:999px;overflow:hidden}
+.prog-fill{
+  height:100%;border-radius:999px;min-width:2px;
+  background:linear-gradient(90deg,var(--acc2),var(--acc));
+  transition:width .6s cubic-bezier(.4,0,.2,1);
+}
+.prog-fill.done{background:linear-gradient(90deg,#15803d,var(--grn))}
+
+/* ═══════════════════════════════════════════════
+   BADGES
+═══════════════════════════════════════════════ */
+.badge{
+  display:inline-flex;align-items:center;gap:.28rem;
+  padding:.22rem .6rem;border-radius:999px;
+  font-size:.68rem;font-weight:700;letter-spacing:.04em;
+  text-transform:uppercase;white-space:nowrap;
+}
+.b-grn{background:var(--grn-bg);color:var(--grn);border:1px solid rgba(34,197,94,.2)}
+.b-blu{background:var(--acc-bg);color:var(--acc);border:1px solid rgba(59,130,246,.25)}
+.b-red{background:var(--red-bg);color:var(--red);border:1px solid rgba(239,68,68,.2)}
+.b-amb{background:var(--amb-bg);color:var(--amb);border:1px solid rgba(245,158,11,.2)}
+.b-muted{background:var(--surf2);color:var(--txt2);border:1px solid var(--brd)}
+.b-pulse::before{
+  content:'';display:inline-block;width:5px;height:5px;border-radius:50%;
+  background:currentColor;animation:bpulse 1.4s ease-in-out infinite;
+}
+@keyframes bpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.65)}}
+
+/* ═══════════════════════════════════════════════
+   PUNCH TABLE  (today + history expand)
+═══════════════════════════════════════════════ */
+.punch-sec{
+  margin-top:.85rem;padding-top:.8rem;
+  border-top:1px solid var(--brd);
+}
+.sec-lbl{
+  font-size:.6rem;font-weight:700;text-transform:uppercase;
+  letter-spacing:.12em;color:var(--txt3);
+  margin-bottom:.5rem;display:flex;align-items:center;gap:.35rem;
+}
+.ptable{width:100%;border-collapse:collapse}
+.ptable th{
+  font-size:.62rem;font-weight:700;text-transform:uppercase;
+  letter-spacing:.08em;color:var(--txt3);
+  padding:0 .5rem .4rem;text-align:left;border-bottom:1px solid var(--brd);
+}
+.ptable th:not(:first-child){text-align:right}
+.ptable td{
+  padding:.38rem .5rem;font-size:.82rem;
+  font-family:var(--mono);border-bottom:1px solid var(--brd);
+  vertical-align:middle;
+}
+.ptable tr:last-child td{border-bottom:none}
+.ptable td:not(:first-child){text-align:right}
+.p-idx{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:20px;height:20px;border-radius:50%;
+  background:var(--acc-bg);border:1px solid var(--acc);
+  color:var(--acc);font-size:.62rem;font-weight:700;font-family:var(--mono);
+}
+.t-in{color:var(--grn)}
+.t-out{color:var(--red)}
+.t-live{color:var(--acc)}
+.t-miss{color:var(--txt3);font-style:italic;font-family:var(--font)}
+.t-dur{color:var(--txt2)}
+.away-row td{font-family:var(--font);font-size:.72rem;color:var(--amb);background:var(--surf2)}
+.away-row td:last-child{font-family:var(--mono);text-align:right}
+.p-empty{font-size:.82rem;color:var(--txt3);padding:.4rem 0}
+
+/* ═══════════════════════════════════════════════
+   HISTORY
+═══════════════════════════════════════════════ */
+.period-row{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+
+/* Summary strip */
+.sum-strip{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  gap:.6rem;margin-bottom:.85rem;
+}
+@media(max-width:580px){.sum-strip{grid-template-columns:repeat(2,1fr)}}
+
+.sum-cell{
+  background:var(--surf2);border:1px solid var(--brd);
+  border-radius:var(--r-sm);padding:.6rem .75rem;
+  display:flex;flex-direction:column;gap:.18rem;
+}
+.sum-lbl{font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--txt3)}
+.sum-val{font-size:.975rem;font-weight:700;font-family:var(--mono);color:var(--txt)}
+.sum-val.c-grn{color:var(--grn)}
+.sum-val.c-blu{color:var(--acc)}
+.sum-val.c-amb{color:var(--amb)}
+
+/* History table wrapper — scroll on small screens */
+.htable-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.htable{width:100%;border-collapse:collapse;min-width:460px}
+.htable th{
+  font-size:.62rem;font-weight:700;text-transform:uppercase;
+  letter-spacing:.1em;color:var(--txt3);
+  padding:.35rem .85rem .55rem;text-align:left;
+  border-bottom:1px solid var(--brd);white-space:nowrap;
+}
+.htable th:not(:first-child){text-align:right}
+.htable td{
+  padding:.6rem .85rem;font-size:.85rem;
+  border-bottom:1px solid var(--brd);vertical-align:middle;
+}
+.htable tr:last-child td,.htable tr:last-child+tr td{border-bottom:none}
+.htable .dr:hover td{background:var(--surf2);cursor:pointer}
+.htable td:not(:first-child){text-align:right;font-family:var(--mono);font-size:.82rem}
+.row-date{font-weight:600;font-size:.85rem}
+.row-day{font-size:.7rem;color:var(--txt2);display:block;font-weight:400}
+.row-eff{color:var(--acc);font-weight:700}
+.htable .dr.s-met  td:first-child{border-left:3px solid var(--grn)}
+.htable .dr.s-wip  td:first-child{border-left:3px solid var(--acc)}
+.htable .dr.s-low  td:first-child{border-left:3px solid var(--amb)}
+.htable .dr.s-off  td:first-child{border-left:3px solid var(--txt3)}
+.htable .dr.s-none td:first-child{border-left:3px solid var(--red)}
+.sub-row{display:none}
+.sub-row.open{display:table-row}
+.sub-row td{
+  padding:.5rem .85rem .75rem 1.5rem;
+  background:var(--surf2);border-bottom:1px solid var(--brd);
+}
+.exp-arr{display:inline-block;font-size:.6rem;color:var(--txt3);margin-left:.35rem;transition:transform .2s}
+.dr.expanded .exp-arr{transform:rotate(180deg)}
+.row-status-cell{text-align:right !important}
+
+/* ═══════════════════════════════════════════════
+   SIDE PANEL
+═══════════════════════════════════════════════ */
+.panel-inner{padding:1rem;display:flex;flex-direction:column;gap:1rem;flex:1}
+.panel-top{
+  display:flex;align-items:center;justify-content:space-between;
+  padding-bottom:.75rem;border-bottom:1px solid var(--brd);
+}
+.panel-heading{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--txt2)}
+.panel-close{
+  display:flex;align-items:center;justify-content:center;
+  width:26px;height:26px;border-radius:var(--r-xs);border:1px solid var(--brd);
+  background:none;color:var(--txt2);cursor:pointer;transition:all var(--tr);
+}
+.panel-close:hover{border-color:var(--brd2);color:var(--txt);background:var(--surf2)}
+.panel-close svg{width:12px;height:12px}
+
+/* ── Sections inside panel ── */
+.ps{display:flex;flex-direction:column;gap:.5rem}
+.ps-label{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--txt2)}
+.ps-divider{border:none;border-top:1px solid var(--brd);margin:.1rem 0}
+
+/* Login tabs */
+.auth-tabs{display:flex;border:1px solid var(--brd);border-radius:var(--r-sm);overflow:hidden;background:var(--surf2)}
+.auth-tab{
+  flex:1;padding:.38rem 0;text-align:center;
+  font-size:.72rem;font-weight:600;cursor:pointer;
+  border:none;background:none;color:var(--txt2);transition:all var(--tr);
+  font-family:var(--font);
+}
+.auth-tab.active{background:var(--acc);color:#fff}
+.auth-panel{display:none}
+.auth-panel.active{display:flex;flex-direction:column;gap:.5rem}
+
+/* ── Connection indicator ── */
+.conn-row{display:flex;align-items:center;gap:.45rem}
+.conn-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.cd-ok{background:var(--grn)}
+.cd-err{background:var(--red)}
+.cd-wait{background:var(--amb)}
+.conn-txt{font-size:.75rem;font-weight:600;color:var(--txt2)}
+
+/* Profile mini strip */
+.pf-strip{
+  display:flex;align-items:center;gap:.6rem;
+  padding:.55rem .65rem;background:var(--surf2);
+  border:1px solid var(--brd);border-radius:var(--r-sm);min-width:0;overflow:hidden;
+}
+.pf-strip>div:last-child{flex:1;min-width:0;overflow:hidden}
+.pf-av{
+  width:34px;height:34px;border-radius:50%;flex-shrink:0;
+  background:var(--acc-bg);border:2px solid var(--acc);
+  display:flex;align-items:center;justify-content:center;
+  font-weight:700;font-size:.875rem;color:var(--acc);
+}
+.pf-name{font-size:.8rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-meta{font-size:.7rem;color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Form elements */
+.f-row{display:flex;flex-direction:column;gap:.28rem}
+.f-lbl{font-size:.68rem;font-weight:600;color:var(--txt2)}
+.f-inp{
+  width:100%;padding:.48rem .65rem;
+  background:var(--surf2);border:1px solid var(--brd);
+  border-radius:var(--r-xs);color:var(--txt);
+  font-size:.82rem;transition:border-color var(--tr);
+}
+.f-inp:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 2px var(--acc-glow)}
+.f-inp::placeholder{color:var(--txt3)}
+.f-inp.mono{font-family:var(--mono)}
+.f-hint{font-size:.68rem;color:var(--txt3);line-height:1.4}
+
+.btn{
+  width:100%;padding:.5rem .75rem;border-radius:var(--r-xs);
+  font-size:.8rem;font-weight:600;cursor:pointer;
+  transition:all var(--tr);border:1px solid var(--brd);
+  font-family:var(--font);
+}
+.btn-primary{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn-primary:hover{opacity:.88}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.btn-ghost{background:var(--surf2);color:var(--txt2)}
+.btn-ghost:hover{border-color:var(--brd2);color:var(--txt)}
+.btn-danger{background:var(--red-bg);color:var(--red);border-color:rgba(239,68,68,.25)}
+.btn-danger:hover{background:var(--red);color:#fff}
+.btn-sm{padding:.38rem .6rem;font-size:.75rem;width:auto}
+
+.btn-row{display:flex;gap:.4rem}
+.btn-row .btn{flex:1}
+
+/* Working hours grid */
+.hours-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+
+/* Steps list */
+.steps{display:flex;flex-direction:column;gap:.5rem}
+.step{display:flex;gap:.5rem;align-items:flex-start}
+.snum{
+  flex-shrink:0;width:17px;height:17px;border-radius:50%;margin-top:1px;
+  background:var(--acc-bg);border:1px solid var(--acc);
+  color:var(--acc);font-size:.6rem;font-weight:700;
+  display:flex;align-items:center;justify-content:center;font-family:var(--mono);
+}
+.step span{font-size:.77rem;color:var(--txt2);line-height:1.4}
+
+/* Bookmarklet */
+.bmark{
+  display:flex;align-items:center;gap:.45rem;
+  padding:.52rem .75rem;background:var(--acc);color:#fff;
+  border-radius:var(--r-sm);font-size:.77rem;font-weight:700;
+  text-decoration:none;transition:opacity .15s;
+}
+.bmark:hover{opacity:.85;text-decoration:none;color:#fff}
+.bmark svg{width:13px;height:13px;flex-shrink:0}
+
+/* Error / success inline msg */
+.msg{
+  font-size:.75rem;padding:.4rem .6rem;border-radius:var(--r-xs);
+  font-weight:500;line-height:1.35;display:none;
+}
+.msg.show{display:block}
+.msg-err{background:var(--red-bg);color:var(--red);border:1px solid rgba(239,68,68,.2)}
+.msg-ok{background:var(--grn-bg);color:var(--grn);border:1px solid rgba(34,197,94,.2)}
+.msg-info{background:var(--acc-bg);color:var(--acc);border:1px solid rgba(59,130,246,.2)}
+
+/* Auto-login indicator */
+.auto-badge{
+  display:inline-flex;align-items:center;gap:.3rem;
+  padding:.18rem .5rem;border-radius:999px;
+  font-size:.62rem;font-weight:700;letter-spacing:.04em;
+  background:var(--grn-bg);color:var(--grn);border:1px solid rgba(34,197,94,.2);
+}
+
+/* ═══════════════════════════════════════════════
+   SPINNER
+═══════════════════════════════════════════════ */
+.spin{
+  display:inline-block;width:13px;height:13px;
+  border:2px solid rgba(255,255,255,.3);
+  border-top-color:#fff;border-radius:50%;
+  animation:spin .65s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ═══════════════════════════════════════════════
+   UTILS
+═══════════════════════════════════════════════ */
+.mt-xs{margin-top:.35rem}
+.mt-sm{margin-top:.6rem}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.aup{animation:fadeUp .3s ease-out}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+
+  <!-- ════════════════════════════════
+       MAIN
+  ════════════════════════════════ -->
+  <main class="main aup" id="main">
+
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div class="topbar-title">
+        <h1>Attendance</h1>
+        <div class="sub" id="today-label">Loading...</div>
+        <div class="viewing-user" id="viewing-user">No account selected</div>
+      </div>
+      <div class="topbar-tools">
+        <!-- 24h / 12h -->
+        <div class="seg" title="Time format">
+          <button class="tbtn active" id="f24" onclick="setFmt('24')">24h</button>
+          <button class="tbtn" id="f12" onclick="setFmt('12')">12h</button>
+        </div>
+        <!-- Light/Dark -->
+        <button class="tbtn icon-only" id="theme-btn" title="Toggle theme">
+          <svg id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <!-- Settings button -->
+        <button class="tbtn" id="hours-btn" title="Working hours">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span id="hours-btn-txt">8h target</span>
+        </button>
+        <!-- Panel toggle -->
+        <button class="tbtn" id="panel-toggle-btn" title="PMS Connection">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+          <span>PMS</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- TODAY CARD -->
+    <div class="card" id="today-card">
+      <div class="card-hd">
+        <span class="card-title">Today</span>
+        <span class="badge b-muted" id="status-badge">Connecting...</span>
+      </div>
+      <div class="leave-focus" aria-label="Workday end estimate">
+        <div class="focus-ring" id="focus-ring"><div class="focus-ring-core"><strong id="focus-percent">0%</strong><span>of target</span></div></div>
+        <div class="focus-remaining"><span class="focus-label">Time remaining</span><strong id="remaining">—</strong><span class="focus-caption">Based on your daily target</span></div>
+        <div class="focus-finish"><span class="focus-label">Expected finish</span><strong id="complete-at">—</strong><span class="focus-caption">If you stay on the current punch</span></div>
+      </div>
+      <div class="day-stats">
+        <div class="sc hi"><div class="sc-lbl">Effective</div><div class="sc-val" id="effective-hours">—</div></div>
+        <div class="sc"><div class="sc-lbl">Gross</div><div class="sc-val" id="gross-hours">—</div></div>
+        <div class="sc"><div class="sc-lbl">Break</div><div class="sc-val" id="break-hours">—</div></div>
+        <div class="sc"><div class="sc-lbl">Sessions</div><div class="sc-val" id="today-sessions">—</div></div>
+      </div>
+      <div class="day-meta">
+        <div><span>First punch in</span><strong id="clock-in">—</strong></div>
+        <div><span>Last punch out</span><strong id="clock-out">—</strong></div>
+        <div><span>Daily target</span><strong id="target-disp">8h 00m</strong></div>
+      </div>
+      <div class="prog-wrap">
+        <div class="prog-meta"><span class="prog-lbl" id="prog-lbl">Progress toward target</span><span class="prog-pct" id="prog-pct">0%</span></div>
+        <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="activity-grid no-punches" id="activity-grid">
+      <div class="card punch-card" id="today-punch-sec" style="display:none">
+        <div class="card-hd"><span class="card-title">Today’s punches</span></div>
+        <div class="punch-sec">
+        <div class="sec-lbl">Office locations and break time</div>
+        <div class="punch-table-wrap">
+        <table class="ptable">
+          <thead><tr><th>#</th><th>Office / location</th><th>Punch In</th><th>Punch Out</th><th>Duration</th></tr></thead>
+          <tbody id="today-punch-body"></tbody>
+        </table>
+        </div>
+        <div class="f-hint">Office names appear when PMS includes location data. Time between punches is calculated from punch out to the next punch in; PMS punches alone cannot confirm physical presence outside the office.</div>
+        </div>
+      </div>
+
+    <!-- HISTORY CARD -->
+    <div class="card">
+      <div class="card-hd">
+        <span class="card-title">Attendance History</span>
+        <div class="period-row">
+          <div class="seg">
+            <button class="tbtn active" data-p="week"  onclick="setPeriod('week')">Week</button>
+            <button class="tbtn"        data-p="month" onclick="setPeriod('month')">Month</button>
+            <button class="tbtn"        data-p="all"   onclick="setPeriod('all')">All</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary -->
+      <div class="sum-strip">
+        <div class="sum-cell">
+          <div class="sum-lbl">Total Effective</div>
+          <div class="sum-val c-blu" id="s-eff">—</div>
+        </div>
+        <div class="sum-cell">
+          <div class="sum-lbl">Days Present</div>
+          <div class="sum-val c-grn" id="s-days">—</div>
+        </div>
+        <div class="sum-cell">
+          <div class="sum-lbl">Avg / Day</div>
+          <div class="sum-val" id="s-avg">—</div>
+        </div>
+        <div class="sum-cell">
+          <div class="sum-lbl">Target Met</div>
+          <div class="sum-val c-grn" id="s-met">—</div>
+        </div>
+      </div>
+
+      <div class="htable-wrap">
+        <table class="htable">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Effective</th>
+              <th>Gross</th>
+              <th>Break</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="hist-body"></tbody>
+        </table>
+      </div>
+    </div>
+    </div>
+
+    <footer class="app-footer">Created by Akash Bhalani and Utkarsh</footer>
+
+  </main><!-- /main -->
+
+  <!-- Panel overlay (mobile tap-to-close) -->
+  <div class="panel-overlay" id="panel-overlay" onclick="closePanel()"></div>
+
+  <!-- ════════════════════════════════
+       RIGHT PANEL
+  ════════════════════════════════ -->
+  <aside class="panel" id="panel">
+    <div class="panel-inner">
+
+      <div class="panel-top">
+        <span class="panel-heading">PMS Connection</span>
+        <button class="panel-close" onclick="closePanel()" title="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <!-- Connection status -->
+      <div class="conn-row">
+        <span class="conn-dot cd-err" id="conn-dot"></span>
+        <span class="conn-txt" id="conn-txt">Not connected</span>
+        <span class="auto-badge" id="auto-badge" style="display:none">Auto-login ON</span>
+      </div>
+
+      <!-- Profile (shown when connected) -->
+      <div class="pf-strip" id="pf-strip" style="display:none">
+        <div class="pf-av" id="pf-av">?</div>
+        <div>
+          <div class="pf-name" id="pf-name">—</div>
+          <div class="pf-meta" id="pf-meta">Brainerhub</div>
+        </div>
+      </div>
+
+      <hr class="ps-divider">
+
+      <!-- ── AUTH TABS ── -->
+      <div class="ps">
+        <div class="ps-label">Sign In to PMS</div>
+
+        <div class="auth-tabs">
+          <button class="auth-tab active" id="tab-login" onclick="switchTab('login')">Username &amp; Password</button>
+          <button class="auth-tab" id="tab-token" onclick="switchTab('token')">Paste Token</button>
+        </div>
+
+        <!-- LOGIN FORM -->
+        <div class="auth-panel active" id="pnl-login">
+          <div class="f-row">
+            <label class="f-lbl" for="inp-email">Email / Username</label>
+            <input type="text" id="inp-email" class="f-inp" placeholder="Username or email" autocomplete="username">
+          </div>
+          <div class="f-row">
+            <label class="f-lbl" for="inp-pass">Password</label>
+            <input type="password" id="inp-pass" class="f-inp" placeholder="••••••••" autocomplete="current-password">
+          </div>
+          <div class="f-row" style="flex-direction:row;align-items:center;gap:.4rem">
+            <input type="checkbox" id="chk-remember" checked>
+            <label for="chk-remember" class="f-lbl" style="margin:0;cursor:pointer">Remember username and password on this device</label>
+          </div>
+          <div class="msg msg-err" id="login-err"></div>
+          <div class="msg msg-info" id="login-info"></div>
+          <button class="btn btn-primary" id="btn-login" onclick="doLogin()">Get Attendance</button>
+          <button class="btn btn-ghost" type="button" onclick="saveAccountFromForm()">Save account</button>
+          <div class="f-row">
+            <label class="f-lbl" for="sel-account">Saved accounts</label>
+            <select id="sel-account" class="f-inp" onchange="chooseAccount(this.value)">
+              <option value="">Enter a new account</option>
+            </select>
+          </div>
+          <div class="f-hint">Saved accounts let you switch between attendance profiles. Passwords are stored in this browser profile and are not encrypted; anyone with access to it may be able to retrieve them.</div>
+        </div>
+
+        <!-- TOKEN PASTE -->
+        <div class="auth-panel" id="pnl-token">
+          <div class="steps">
+            <div class="step"><span class="snum">1</span><span>Open <a href="https://pms.brainerhub.com/my-attendance" target="_blank" rel="noopener">PMS Attendance</a> and log in.</span></div>
+            <div class="step"><span class="snum">2</span><span>Drag the button below to your bookmarks bar.</span></div>
+            <div class="step"><span class="snum">3</span><span>Click that bookmark while on the PMS page.</span></div>
+          </div>
+          <a href="javascript:(function(){function findToken(s){var keys=['access_token','token','auth_token','bearer','jwt','id_token','pms_token','authToken'];for(var i=0;i<keys.length;i++){var v=s.getItem(keys[i]);if(v&&v.length>20)return v;}for(var i=0;i<s.length;i++){var k=s.key(i);var v=s.getItem(k);if(v&&v.length>100&&v.split('.').length===3)return v;}return null;}var t=findToken(localStorage)||findToken(sessionStorage);if(!t){alert('No token found. Log in to PMS first.');return;}window.open('http://localhost:8002/#access_token='+encodeURIComponent(t),'_blank');})();" class="bmark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            Drag me to bookmarks bar
+          </a>
+          <div class="f-row">
+            <label class="f-lbl" for="inp-token">Or paste token (from DevTools)</label>
+            <input type="password" id="inp-token" class="f-inp mono" placeholder="eyJ..." autocomplete="off">
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="useManualToken()">Use Token</button>
+            <button class="btn btn-danger" onclick="disconnect()">Remove saved account</button>
+          </div>
+        </div>
+      </div>
+
+      <hr class="ps-divider">
+
+      <!-- ── WORKING HOURS ── -->
+      <div class="ps">
+        <div class="ps-label">Working Hours</div>
+        <div class="hours-grid">
+          <div class="f-row">
+            <label class="f-lbl" for="inp-hrs">Daily Target (h)</label>
+            <input type="number" id="inp-hrs" class="f-inp" min="0.5" max="24" step="0.5" value="8">
+          </div>
+          <div class="f-row">
+            <label class="f-lbl" for="inp-start">Start Time</label>
+            <input type="time" id="inp-start" class="f-inp">
+          </div>
+        </div>
+        <button class="btn btn-ghost" onclick="saveHours()">Save Settings</button>
+        <div class="f-hint">Supports decimals — 4 = half-day, 8.5 = extended, 5 = custom</div>
+      </div>
+
+    </div>
+  </aside>
+
+</div><!-- /shell -->
+
+<script>
+'use strict';
+/* ══════════════════════════════════════════════
+   KEYS & STATE
+══════════════════════════════════════════════ */
+const K = {
+  token:   'pms_token',
+  creds:   'pms_creds',      // legacy single-account value
+  accounts:'pms_accounts',
+  active:  'pms_active_account',
+  hours:   'pms_hours',
+  start:   'pms_start',
+  fmt:     'pms_fmt',
+  theme:   'pms_theme',
+  period:  'pms_period',
+  panel:   'pms_panel',
+};
+
+let targetHours   = parseFloat(ls(K.hours) || '8') || 8;
+let expectedStart = ls(K.start) || '';
+let timeFmt       = ls(K.fmt)   || '24';
+let curPeriod     = ls(K.period)|| 'week';
+let empId         = null;
+window.empNumId   = null;
+let liveTimer     = null;
+let todayPunches  = [];
+let allHistory    = [];
+let punchMap      = {};
+let todayStr      = '';
+let accountEpoch  = 0;
+
+function ls(k)        { return localStorage.getItem(k); }
+function lsSet(k,v)   { localStorage.setItem(k,v); }
+function lsDel(k)     { localStorage.removeItem(k); }
+
+/* ══════════════════════════════════════════════
+   THEME
+══════════════════════════════════════════════ */
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  lsSet(K.theme, t);
+  document.getElementById('i-sun').style.display  = t==='dark'  ? '' : 'none';
+  document.getElementById('i-moon').style.display = t==='light' ? '' : 'none';
+}
+applyTheme(ls(K.theme) || 'dark');
+document.getElementById('theme-btn').addEventListener('click', () => {
+  applyTheme(document.documentElement.getAttribute('data-theme')==='dark' ? 'light' : 'dark');
+});
+
+/* ══════════════════════════════════════════════
+   PANEL
+══════════════════════════════════════════════ */
+const panelEl    = document.getElementById('panel');
+const shellEl    = document.getElementById('shell');
+const overlayEl  = document.getElementById('panel-overlay');
+
+function openPanel()  {
+  panelEl.classList.add('open');
+  shellEl.classList.add('panel-open');
+  overlayEl.classList.add('show');
+  lsSet(K.panel, '1');
+}
+function closePanel() {
+  panelEl.classList.remove('open');
+  shellEl.classList.remove('panel-open');
+  overlayEl.classList.remove('show');
+  lsDel(K.panel);
+}
+function togglePanel() { panelEl.classList.contains('open') ? closePanel() : openPanel(); }
+document.getElementById('panel-toggle-btn').addEventListener('click', togglePanel);
+// Restore panel state
+if (ls(K.panel)) openPanel();
+
+/* ══════════════════════════════════════════════
+   TIME FORMAT
+══════════════════════════════════════════════ */
+function setFmt(f) {
+  timeFmt = f; lsSet(K.fmt, f);
+  document.getElementById('f24').classList.toggle('active', f==='24');
+  document.getElementById('f12').classList.toggle('active', f==='12');
+  if (todayPunches.length) renderToday(todayPunches);
+  if (allHistory.length)   renderHistory(allHistory);
+}
+setFmt(timeFmt); // init UI
+
+function fmtTime(d) {
+  if (!d || isNaN(d)) return '—';
+  if (timeFmt === '12') {
+    const h24=d.getHours(), h12=h24%12||12;
+    return `${h12}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${h24<12?'AM':'PM'}`;
+  }
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+function fmtTimeShort(d) {
+  if (!d || isNaN(d)) return '—';
+  if (timeFmt === '12') {
+    const h24=d.getHours(), h12=h24%12||12;
+    return `${h12}:${pad(d.getMinutes())} ${h24<12?'AM':'PM'}`;
+  }
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function pad(n) { return String(n).padStart(2,'0'); }
+
+/* ══════════════════════════════════════════════
+   WORKING HOURS
+══════════════════════════════════════════════ */
+function saveHours() {
+  const h = parseFloat(document.getElementById('inp-hrs').value);
+  const s = document.getElementById('inp-start').value;
+  if (!isNaN(h) && h >= 0.5 && h <= 24) { targetHours = h; lsSet(K.hours, h); }
+  expectedStart = s; s ? lsSet(K.start, s) : lsDel(K.start);
+  refreshHoursUI();
+  if (todayPunches.length) renderToday(todayPunches);
+  if (allHistory.length)   renderHistory(allHistory);
+}
+function refreshHoursUI() {
+  const hh = Math.floor(targetHours), mm = Math.round((targetHours-hh)*60);
+  const lab = mm ? `${hh}h ${mm}m` : `${hh}h`;
+  const btn = document.getElementById('hours-btn-txt');
+  if (btn) btn.textContent = `${lab} target`;
+  const td = document.getElementById('target-disp');
+  if (td) td.textContent = lab;
+  const pl = document.getElementById('prog-lbl');
+  if (pl) pl.textContent = `Progress toward ${lab}`;
+  // Sync sidebar fields
+  const ih = document.getElementById('inp-hrs'), is = document.getElementById('inp-start');
+  if (ih) ih.value = targetHours;
+  if (is) is.value = expectedStart;
+}
+// Hours btn in toolbar – opens panel and scrolls to hours section
+document.getElementById('hours-btn').addEventListener('click', () => {
+  openPanel();
+  setTimeout(() => {
+    const el = document.getElementById('inp-hrs');
+    if (el) el.focus();
+  }, 250);
+});
+
+/* ══════════════════════════════════════════════
+   PERIOD
+══════════════════════════════════════════════ */
+function setPeriod(p) {
+  curPeriod = p; lsSet(K.period, p);
+  document.querySelectorAll('[data-p]').forEach(b => b.classList.toggle('active', b.dataset.p === p));
+  renderHistory(allHistory);
+}
+// Init period buttons
+document.querySelectorAll('[data-p]').forEach(b => b.classList.toggle('active', b.dataset.p === curPeriod));
+
+function filterPeriod(list) {
+  const now = new Date();
+  if (curPeriod === 'week') {
+    const mon = new Date(now);
+    mon.setDate(now.getDate() - ((now.getDay()+6)%7));
+    mon.setHours(0,0,0,0);
+    return list.filter(d => new Date(d.date) >= mon);
+  }
+  if (curPeriod === 'month') {
+    return list.filter(d => {
+      const dd = new Date(d.date);
+      return dd.getFullYear()===now.getFullYear() && dd.getMonth()===now.getMonth();
+    });
+  }
+  return list;
+}
+
+/* ══════════════════════════════════════════════
+   AUTH TAB
+══════════════════════════════════════════════ */
+function switchTab(t) {
+  ['login','token'].forEach(id => {
+    document.getElementById('tab-'+id).classList.toggle('active', id===t);
+    document.getElementById('pnl-'+id).classList.toggle('active', id===t);
+  });
+}
+
+/* ══════════════════════════════════════════════
+   TOKEN HELPERS
+══════════════════════════════════════════════ */
+function getToken() {
+  const hash = window.location.hash;
+  if (hash.includes('access_token=')) {
+    const t = decodeURIComponent(hash.split('access_token=')[1].split('&')[0]);
+    lsSet(K.token, t);
+    window.location.hash = '';
+    return t;
+  }
+  return ls(K.token) || '';
+}
+function getHeaders() {
+  const t = getToken();
+  return { 'Authorization': t ? `Bearer ${t}` : '', 'Content-Type': 'application/json' };
+}
+
+/* ══════════════════════════════════════════════
+   AUTO-LOGIN  (credentials → token)
+══════════════════════════════════════════════ */
+function decodeStored(value) {
+  try { return decodeURIComponent(escape(atob(value))); } catch { return ''; }
+}
+function getAccounts() {
+  try {
+    const value = JSON.parse(ls(K.accounts) || '[]');
+    return Array.isArray(value) ? value : [];
+  } catch { return []; }
+}
+function saveCreds(email, pass) {
+  const id = email.trim().toLowerCase();
+  const accounts = getAccounts().filter(a => a.id !== id);
+  accounts.push({id, email:email.trim(), pass:btoa(unescape(encodeURIComponent(pass)))});
+  lsSet(K.accounts, JSON.stringify(accounts));
+  if (ls(K.active) && ls(K.active) !== id) lsDel(K.token);
+  lsSet(K.active, id);
+  lsDel(K.creds);
+  renderAccountChoices(id);
+}
+function saveAccountFromForm() {
+  const email=document.getElementById('inp-email').value.trim();
+  const pass=document.getElementById('inp-pass').value;
+  if (!email || !pass) {
+    setLoginMsg('login-err','Enter both the PMS username/email and password before saving.');
+    return;
+  }
+  saveCreds(email,pass);
+  document.getElementById('chk-remember').checked=true;
+  updateAutoLabel();
+  setLoginMsg('login-err','');
+  setLoginMsg('login-info','Account saved in this browser. Click Get Attendance to sign in.');
+}
+function loadCreds() {
+  const accounts = getAccounts();
+  let id = ls(K.active);
+  if (!id && accounts.length) { id=accounts[0].id; lsSet(K.active,id); }
+  const account = accounts.find(a => a.id === id);
+  if (account) return {email:account.email, pass:decodeStored(account.pass)};
+  // Import the old single-account format on the next successful login.
+  const legacy = ls(K.creds);
+  if (!legacy) return null;
+  const dec = decodeStored(legacy);
+  const [email, ...rest] = dec.split('\n');
+  return email ? {email, pass:rest.join('\n')} : null;
+}
+function clearCreds(email=ls(K.active)) {
+  const accounts = getAccounts().filter(a => a.id !== email);
+  lsSet(K.accounts, JSON.stringify(accounts));
+  if (email === ls(K.active)) {
+    lsDel(K.token);
+    if (accounts.length) {
+      lsSet(K.active,accounts[0].id);
+      renderAccountChoices(accounts[0].id);
+      chooseAccount(accounts[0].id);
+    } else {
+      lsDel(K.active);
+      renderAccountChoices('');
+    }
+  } else {
+    renderAccountChoices(ls(K.active)||'');
+  }
+  lsDel(K.creds);
+}
+function renderAccountChoices(selected=ls(K.active)||'') {
+  const select=document.getElementById('sel-account');
+  if (!select) return;
+  const accounts=getAccounts();
+  if (!selected && accounts.length) {
+    selected=accounts[0].id;
+    lsSet(K.active,selected);
+  }
+  select.innerHTML='<option value="">Enter a new account</option>'+accounts.map(a=>
+    `<option value="${escapeHTML(a.id)}">${escapeHTML(a.email)}</option>`).join('')+
+    '<option value="__remove_account__">Remove selected account…</option>';
+  select.value=accounts.some(a=>a.id===selected)?selected:'';
+}
+function chooseAccount(id) {
+  if (id==='__remove_account__') { removeSelectedAccount(); return; }
+  if (!id) {
+    lsDel(K.active); lsDel(K.token);
+    document.getElementById('inp-email').value='';
+    document.getElementById('inp-pass').value='';
+    resetAccountView();
+    setViewingUser('No account selected');
+    return;
+  }
+  const account=getAccounts().find(a=>a.id===id);
+  if (!account) return;
+  lsSet(K.active,id); lsDel(K.token);
+  document.getElementById('inp-email').value=account.email;
+  document.getElementById('inp-pass').value=decodeStored(account.pass);
+  document.getElementById('chk-remember').checked=true;
+  resetAccountView();
+  setViewingUser(account.email);
+  setConn('wait','Loading selected account...');
+  doLogin();
+}
+function removeSelectedAccount() {
+  const id=ls(K.active);
+  const account=getAccounts().find(a=>a.id===id);
+  if (!account) {
+    renderAccountChoices('');
+    setLoginMsg('login-err','Select a saved account before removing it.');
+    return;
+  }
+  if (!window.confirm(`Remove ${account.email} from saved accounts on this device?`)) {
+    renderAccountChoices(id);
+    return;
+  }
+  lsSet(K.accounts,JSON.stringify(getAccounts().filter(a=>a.id!==id)));
+  lsDel(K.active); lsDel(K.token); lsDel(K.creds);
+  resetAccountView();
+  renderAccountChoices('__none__');
+  updateAutoLabel();
+  setLoginMsg('login-err','');
+  setLoginMsg('login-info',`Removed ${account.email} from this browser.`);
+}
+function resetAccountView() {
+  accountEpoch++;
+  empId=null; window.empNumId=null; allHistory=[]; punchMap={};
+  renderToday([]); renderHistory([]); updateConn(false);
+  const account=getAccounts().find(a=>a.id===ls(K.active));
+  setViewingUser(account?.email || 'No account selected');
+}
+
+function setLoginMsg(id, text) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle('show', !!text);
+}
+
+async function doLogin(silent=false) {
+  const epoch=accountEpoch;
+  const email = silent ? null : document.getElementById('inp-email').value.trim();
+  const pass  = silent ? null : document.getElementById('inp-pass').value;
+  const remember = document.getElementById('chk-remember')?.checked ?? true;
+
+  const creds = silent ? loadCreds() : (email && pass ? {email, pass} : null);
+  if (!creds) {
+    if (!silent) setLoginMsg('login-err', 'Please enter email and password.');
+    return false;
+  }
+
+  const btn = document.getElementById('btn-login');
+  if (btn && !silent) { btn.disabled=true; btn.innerHTML='<span class="spin"></span> Signing in...'; }
+  if (!silent) { setLoginMsg('login-err',''); setLoginMsg('login-info','Connecting to PMS...'); }
+
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({email: creds.email, password: creds.pass}),
+    });
+    const data = await res.json();
+    if (epoch !== accountEpoch) {
+      if (btn) { btn.disabled=false; btn.textContent='Get Attendance'; }
+      return false;
+    }
+
+    // Extract token — APIs differ, try common patterns
+    const token = data?.data?.token || data?.token || data?.accessToken ||
+                  data?.access_token || data?.data?.accessToken ||
+                  data?.data?.jwt || data?.jwt || data?.data?.Token || data?.Token || null;
+
+    if (res.ok && token) {
+      lsSet(K.token, token);
+      if (remember) saveCreds(creds.email, creds.pass);
+      else {
+        const id=creds.email.trim().toLowerCase();
+        lsSet(K.accounts,JSON.stringify(getAccounts().filter(a=>a.id!==id)));
+        lsSet(K.active,id);
+        lsDel(K.creds);
+        renderAccountChoices('');
+      }
+      setLoginMsg('login-info','');
+      setLoginMsg('login-err','');
+      updateAutoLabel();
+      await fetchProfile();
+      if (btn) { btn.disabled=false; btn.textContent='Get Attendance'; }
+      return true;
+    } else {
+      const msg = data?.message || data?.Message || `HTTP ${res.status}`;
+      if (!silent) setLoginMsg('login-err', `Login failed: ${msg}`);
+      if (!silent) setLoginMsg('login-info','');
+      if (btn) { btn.disabled=false; btn.textContent='Get Attendance'; }
+      return false;
+    }
+  } catch (e) {
+    if (epoch !== accountEpoch) {
+      if (btn) { btn.disabled=false; btn.textContent='Get Attendance'; }
+      return false;
+    }
+    if (!silent) setLoginMsg('login-err', e instanceof TypeError && /fetch/i.test(e.message)
+      ? 'Dashboard server is not responding at localhost:8002. Restart it with: cd pms && python3 server.py, then reload this page.'
+      : `Could not reach dashboard server: ${e.message}`);
+    if (!silent) setLoginMsg('login-info','');
+    if (btn) { btn.disabled=false; btn.textContent='Get Attendance'; }
+    return false;
+  }
+}
+
+function updateAutoLabel() {
+  const badge = document.getElementById('auto-badge');
+  const count=getAccounts().length || (ls(K.creds)?1:0);
+  if (badge) {
+    badge.style.display = count ? '' : 'none';
+    badge.textContent = count ? `${count} saved account${count===1?'':'s'}` : '';
+  }
+}
+
+function useManualToken() {
+  const val = document.getElementById('inp-token').value.trim();
+  if (!val) return;
+  lsSet(K.token, val);
+  fetchProfile();
+}
+
+function disconnect() {
+  clearCreds(); updateAutoLabel(); resetAccountView();
+}
+
+/* ══════════════════════════════════════════════
+   PROFILE / CONNECTION
+══════════════════════════════════════════════ */
+function updateConn(ok, name, meta) {
+  const dot  = document.getElementById('conn-dot');
+  const txt  = document.getElementById('conn-txt');
+  const pf   = document.getElementById('pf-strip');
+  dot.className = 'conn-dot ' + (ok ? 'cd-ok' : 'cd-err');
+  txt.textContent = ok ? 'Connected' : 'Not connected';
+  pf.style.display = ok ? '' : 'none';
+  if (ok && name) {
+    document.getElementById('pf-av').textContent = name[0].toUpperCase();
+    document.getElementById('pf-name').textContent = name;
+    document.getElementById('pf-meta').textContent = meta || 'Brainerhub';
+    setViewingUser(name,meta);
+  } else if (!ok && !ls(K.active)) {
+    setViewingUser('No account selected');
+  }
+}
+
+function setViewingUser(name, meta='') {
+  const el=document.getElementById('viewing-user');
+  if (el) el.textContent=name==='No account selected'?name:`Punch data: ${name}${meta?` · ${meta}`:''}`;
+}
+
+async function fetchProfile() {
+  const epoch=accountEpoch;
+  if (!getToken()) {
+    // Try auto-login with saved credentials
+    const creds = loadCreds();
+    if (creds) {
+      setConn('wait','Auto-logging in...');
+      const ok = await doLogin(true);
+      if (!ok) { updateConn(false); return; }
+      return; // doLogin already fetched the profile and attendance
+    } else {
+      updateConn(false); return;
+    }
+  }
+  try {
+    const res  = await fetch('/api/profile', {headers: getHeaders()});
+    if (epoch!==accountEpoch) return;
+    if (!res.ok) {
+      // Token may have expired — try re-login if we have creds
+      const creds = loadCreds();
+      if (creds) {
+        setConn('wait','Refreshing token...');
+        const ok = await doLogin(true);
+        if (ok) return; // doLogin calls fetchProfile again on success
+      }
+      updateConn(false); return;
+    }
+    const json = await res.json();
+    if (epoch!==accountEpoch) return;
+    const d = json?.data || null;
+    if (d?.employeeId)   empId          = d.employeeId;
+    if (d?.employeeCode) window.empNumId = d.employeeCode;
+    if (d?.firstName) {
+      const name = ((d.firstName||'').trim()+' '+(d.lastName||'').trim()).trim();
+      const meta = (d.emailId||'Brainerhub').trim() + (d.employeeCode ? ` · #${d.employeeCode}` : '');
+      updateConn(true, name, meta);
+    } else { updateConn(false); return; }
+    updateAutoLabel();
+    if (empId) fetchSummary();
+  } catch { if (epoch===accountEpoch) updateConn(false); }
+}
+
+function setConn(state, label) {
+  const dot = document.getElementById('conn-dot');
+  const txt = document.getElementById('conn-txt');
+  dot.className = 'conn-dot ' + (state==='ok'?'cd-ok':state==='wait'?'cd-wait':'cd-err');
+  txt.textContent = label;
+}
+
+/* ══════════════════════════════════════════════
+   DATE LABEL
+══════════════════════════════════════════════ */
+(function() {
+  const d=new Date();
+  const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const mon=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('today-label').textContent=`${days[d.getDay()]}, ${d.getDate()} ${mon[d.getMonth()]} ${d.getFullYear()}`;
+})();
+
+/* ══════════════════════════════════════════════
+   HELPERS
+══════════════════════════════════════════════ */
+function fmtDur(s) {
+  if (s==null||isNaN(s)||s<0) return '—';
+  return [Math.floor(s/3600),Math.floor((s%3600)/60),Math.floor(s%60)].map(n=>pad(n)).join(':');
+}
+function fmtDurShort(s) {
+  if (!s) return '—';
+  const h=Math.floor(s/3600), m=Math.floor((s%3600)/60);
+  return h>0 ? `${h}h ${m}m` : `${m}m`;
+}
+function parseHHMM(str) {
+  if (!str) return 0;
+  const p=str.split(':');
+  return parseInt(p[0],10)*3600 + parseInt(p[1],10)*60;
+}
+function workedSeconds(punches,useNow) {
+  const now=new Date();
+  return (punches||[]).reduce((sum,p)=>{
+    if (!p.in||p.in==='Missing') return sum;
+    const start=new Date(p.in);
+    const end=(p.out&&p.out!=='Missing')?new Date(p.out):(useNow?now:null);
+    return end?sum+Math.max(0,Math.floor((end-start)/1000)):sum;
+  },0);
+}
+function historyEffectiveSeconds(day) {
+  const date=(day?.date||'').slice(0,10);
+  if (date===todayStr&&Object.prototype.hasOwnProperty.call(punchMap,date))
+    return workedSeconds(punchMap[date],true);
+  return parseHHMM(day?.totalAttendedHours);
+}
+function fmtDayLbl(dt) {
+  if (!dt) return '—';
+  const d=new Date(dt);
+  if (isNaN(d)) return '—';
+  const dy=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const mo=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${dy[d.getDay()]}, ${d.getDate()} ${mo[d.getMonth()]}`;
+}
+function calcGB(punches, useNow) {
+  const valid=(punches||[]).filter(p=>p.in&&p.in!=='Missing');
+  if (!valid.length) return {grossSecs:null,breakSecs:null};
+  valid.sort((a,b)=>new Date(a.in)-new Date(b.in));
+  const now=new Date();
+  const eff=workedSeconds(valid,useNow);
+  const fi=new Date(valid[0].in), la=valid[valid.length-1];
+  const lo=(la.out&&la.out!=='Missing')?new Date(la.out):(useNow?now:null);
+  if (!lo) return {grossSecs:null,breakSecs:null};
+  const g=Math.max(0,Math.floor((lo-fi)/1000));
+  return {grossSecs:g,breakSecs:Math.max(0,g-eff)};
+}
+
+/* ══════════════════════════════════════════════
+   STATUS
+══════════════════════════════════════════════ */
+function getDayStatus(r,effectiveSeconds=null) {
+  const eff=effectiveSeconds==null?parseHHMM(r?.totalAttendedHours):effectiveSeconds;
+  if (!r) return {txt:'Unknown',cls:'s-none',bc:'b-red'};
+  if (r.attendanceOk===0&&eff===0) return {txt:'Day Off',cls:'s-off',bc:'b-muted'};
+  if (eff===0) return {txt:'No Entry',cls:'s-none',bc:'b-red'};
+  if (eff>=targetHours*3600) return {txt:'Target Met',cls:'s-met',bc:'b-grn'};
+  if (new Date(r.date).toDateString()===new Date().toDateString())
+    return {txt:'In Progress',cls:'s-wip',bc:'b-blu'};
+  return {txt:'Below Target',cls:'s-low',bc:'b-amb'};
+}
+
+/* ══════════════════════════════════════════════
+   PROGRESS
+══════════════════════════════════════════════ */
+function updateProg(eff) {
+  const fill=document.getElementById('prog-fill');
+  const pctEl=document.getElementById('prog-pct');
+  if (!fill) return;
+  const p=Math.min(100,(eff/(targetHours*3600))*100);
+  const ring=document.getElementById('focus-ring');
+  const ringPct=document.getElementById('focus-percent');
+  if (ring) ring.style.setProperty('--progress',p+'%');
+  if (ringPct) ringPct.textContent=Math.round(p)+'%';
+  fill.style.width=p+'%';
+  fill.classList.toggle('done', p>=100);
+  if (pctEl) pctEl.textContent=Math.round(p)+'%';
+  fill.parentElement?.setAttribute('aria-valuenow',Math.round(p));
+}
+function stopTimer() { if (liveTimer){clearInterval(liveTimer);liveTimer=null;} }
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function officeLabel(p) {
+  if (!p || typeof p !== 'object') return 'Not provided';
+  const keys = Object.keys(p);
+  for (const key of keys) {
+    if (!/(office|location|branch|site)/i.test(key) || /(lat|lng|long|coordinate|address)/i.test(key)) continue;
+    let value = p[key];
+    if (value && typeof value === 'object') {
+      value = value.name || value.officeName || value.locationName || value.code || value.id;
+    }
+    if (value != null && String(value).trim()) return escapeHTML(value);
+  }
+  return 'Not provided';
+}
+
+/* ══════════════════════════════════════════════
+   PUNCH TIMELINE (today)
+══════════════════════════════════════════════ */
+function renderPunchTimeline(punches, isLive) {
+  const tbody=document.getElementById('today-punch-body');
+  const sec=document.getElementById('today-punch-sec');
+  const activity=document.getElementById('activity-grid');
+  if (!tbody||!sec) return;
+  if (!punches?.length) { sec.style.display='none'; activity?.classList.add('no-punches'); return; }
+  sec.style.display='';
+  activity?.classList.remove('no-punches');
+  const sorted=[...punches].sort((a,b)=>new Date(a.in)-new Date(b.in));
+  const now=new Date();
+  tbody.innerHTML=sorted.map((p,i)=>{
+    const inT  = p.in&&p.in!=='Missing'?new Date(p.in):null;
+    const outT = p.out&&p.out!=='Missing'?new Date(p.out):null;
+    const live = isLive&&!outT;
+    const effOut = live?now:outT;
+    const dur = (inT&&effOut)?Math.max(0,Math.floor((effOut-inT)/1000)):null;
+    const next=sorted[i+1];
+    const nextIn=next?.in&&next.in!=='Missing'?new Date(next.in):null;
+    const away=outT&&nextIn?Math.max(0,Math.floor((nextIn-outT)/1000)):null;
+    return `<tr>
+      <td><span class="p-idx">${i+1}</span></td>
+      <td>${officeLabel(p)}</td>
+      <td class="t-in">${inT?fmtTime(inT):'—'}</td>
+      <td class="${outT?'t-out':live?'t-live':'t-miss'}">${outT?fmtTime(outT):live?'Active':'—'}</td>
+      <td class="t-dur">${dur!=null?fmtDur(dur):'—'}</td>
+    </tr>${away!=null?`<tr class="away-row"><td></td><td colspan="3">Break · ${fmtTime(outT)} – ${fmtTime(nextIn)}</td><td class="t-dur">${fmtDur(away)}</td></tr>`:''}`;
+  }).join('');
+}
+
+/* ══════════════════════════════════════════════
+   RENDER TODAY
+══════════════════════════════════════════════ */
+function set$(id,v){ const e=document.getElementById(id); if(e) e.textContent=v; }
+
+function renderToday(punches) {
+  stopTimer(); todayPunches=punches||[];
+  if (!punches?.length) {
+    ['clock-in','clock-out','effective-hours','break-hours','gross-hours','remaining','complete-at','today-sessions']
+      .forEach(id=>set$(id,'—'));
+    const b=document.getElementById('status-badge');
+    if(b){b.className='badge b-red';b.textContent='No Punch';}
+    updateProg(0);
+    document.getElementById('today-punch-sec').style.display='none';
+    document.getElementById('activity-grid')?.classList.add('no-punches');
+    return;
+  }
+  punches.sort((a,b)=>new Date(a.in)-new Date(b.in));
+  const first=punches[0], last=punches[punches.length-1];
+  const firstIn=(first.in&&first.in!=='Missing')?new Date(first.in):null;
+  const isClockedIn=!last.out||last.out==='Missing';
+
+  set$('clock-in', firstIn?fmtTime(firstIn):'—');
+  set$('today-sessions', punches.length);
+  set$('clock-out', (!isClockedIn&&last.out)?fmtTime(new Date(last.out)):'—');
+
+  const sb=document.getElementById('status-badge');
+  if(sb) {
+    sb.className='badge '+(isClockedIn?'b-blu b-pulse':'b-muted');
+    sb.innerHTML=(isClockedIn?'<span class="sr-only">●</span>':'')+(isClockedIn?'Clocked In':'Clocked Out');
+  }
+
+  renderPunchTimeline(punches, isClockedIn);
+
+  function tick() {
+    const now=new Date(); let totalEff=0;
+    punches.forEach(p=>{
+      if (p.in&&p.in!=='Missing') {
+        const s=new Date(p.in), e=(p.out&&p.out!=='Missing')?new Date(p.out):now;
+        totalEff+=(e-s);
+      }
+    });
+    const effS=Math.max(0,Math.floor(totalEff/1000));
+    let grossS;
+    if (!isClockedIn&&last.out&&last.out!=='Missing')
+      grossS=firstIn?Math.max(0,Math.floor((new Date(last.out)-firstIn)/1000)):0;
+    else
+      grossS=firstIn?Math.max(0,Math.floor((now-firstIn)/1000)):0;
+    const breakS=Math.max(0,grossS-effS);
+
+    set$('effective-hours', fmtDur(effS));
+    set$('break-hours',     fmtDur(breakS));
+    set$('gross-hours',     fmtDur(grossS));
+    updateProg(effS);
+    updateLiveHistory(effS);
+
+    const rem=Math.max(0,targetHours*3600-effS);
+    set$('remaining', rem>0?fmtDur(rem):'Complete');
+    if (rem>0&&isClockedIn) set$('complete-at', fmtTimeShort(new Date(now.getTime()+rem*1000)));
+    else set$('complete-at','—');
+  }
+  tick();
+  if (isClockedIn) liveTimer=setInterval(tick,1000);
+}
+
+/* ══════════════════════════════════════════════
+   RENDER HISTORY
+══════════════════════════════════════════════ */
+function renderHistory(list) {
+  const tbody=document.getElementById('hist-body');
+  if (!tbody) return;
+  const now=new Date(); now.setHours(23,59,59,999);
+  let rows=[...((list||[]).filter(d=>new Date(d.date)<=now))]
+    .sort((a,b)=>new Date(b.date)-new Date(a.date));
+  rows=filterPeriod(rows);
+
+  // Summary
+  let totEff=0,days=0,met=0;
+  rows.forEach(r=>{ const e=historyEffectiveSeconds(r); if(e>0){totEff+=e;days++;} if(e>=targetHours*3600)met++; });
+  const avg=days>0?Math.floor(totEff/days):0;
+  set$('s-eff',  fmtDurShort(totEff));
+  set$('s-days', days);
+  set$('s-avg',  avg?fmtDurShort(avg):'—');
+  set$('s-met',  met+(rows.length?` / ${rows.length}`:''));
+
+  if (!rows.length) {
+    tbody.innerHTML=`<tr><td colspan="5" style="text-align:center;color:var(--txt3);padding:1.25rem;font-size:.82rem">No records for selected period</td></tr>`;
+    return;
+  }
+  tbody.innerHTML=rows.map((r,i)=>{
+    const rd=r.date?r.date.slice(0,10):todayStr;
+    const isToday=rd===todayStr;
+    const effS=historyEffectiveSeconds(r);
+    const eff=effS>0?fmtDur(effS):'00:00:00';
+    const todayTotals=isToday&&Object.prototype.hasOwnProperty.call(punchMap,rd)?calcGB(punchMap[rd],true):null;
+    const gross=(todayTotals?.grossSecs??r._grossSecs)!=null?fmtDur(todayTotals?.grossSecs??r._grossSecs):'—';
+    const brk=(todayTotals?.breakSecs??r._breakSecs)!=null?fmtDur(todayTotals?.breakSecs??r._breakSecs):'—';
+    const st=getDayStatus(r,effS);
+    const uid=`dr${i}`;
+    const dp=punchMap[rd]||[];
+    return `<tr class="dr ${st.cls}" id="${uid}" data-date="${rd}" onclick="toggleRow('${uid}','${rd}')">
+      <td><span class="row-date">${fmtDayLbl(r.date)}${isToday?' <span style="font-size:.65rem;color:var(--acc)">(today)</span>':''}</span><span class="exp-arr">&#9660;</span></td>
+      <td class="row-eff">${eff}</td>
+      <td>${gross}</td>
+      <td>${brk}</td>
+      <td class="row-status-cell"><span class="badge ${st.bc}">${st.txt}</span></td>
+    </tr>
+    <tr class="sub-row" id="${uid}-sub">
+      <td colspan="5">
+        <div class="sec-lbl" style="margin-bottom:.4rem">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          Punches — ${fmtDayLbl(r.date)}
+        </div>
+        <div class="punch-details">${Object.prototype.hasOwnProperty.call(punchMap,rd)?buildPunchHTML(dp,isToday):'<div class="p-empty">Expand this day to load punch details</div>'}</div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function updateLiveHistory(effectiveNow) {
+  if (!todayStr) return;
+  const row=document.querySelector(`.dr[data-date="${todayStr}"]`);
+  const today=allHistory.find(d=>(d.date||'').slice(0,10)===todayStr);
+  if (row && today) {
+    if (row.children[1]) row.children[1].textContent=fmtDur(effectiveNow);
+    const totals=calcGB(punchMap[todayStr]||[],true);
+    if (row.children[2]) row.children[2].textContent=fmtDur(totals.grossSecs);
+    if (row.children[3]) row.children[3].textContent=fmtDur(totals.breakSecs);
+    const status=getDayStatus(today,effectiveNow);
+    const expanded=row.classList.contains('expanded');
+    row.className=`dr ${status.cls}`;
+    if (expanded) row.classList.add('expanded');
+    const badge=row.querySelector('.row-status-cell .badge');
+    if (badge) { badge.className=`badge ${status.bc}`; badge.textContent=status.txt; }
+  }
+  const cutoff=new Date(); cutoff.setHours(23,59,59,999);
+  const rows=filterPeriod(allHistory.filter(d=>new Date(d.date)<=cutoff));
+  let total=0,days=0,met=0;
+  rows.forEach(day=>{
+    const secs=(day.date||'').slice(0,10)===todayStr?effectiveNow:parseHHMM(day.totalAttendedHours);
+    if (secs>0) { total+=secs; days++; }
+    if (secs>=targetHours*3600) met++;
+  });
+  set$('s-eff',fmtDurShort(total));
+  set$('s-days',days);
+  set$('s-avg',days?fmtDurShort(Math.floor(total/days)):'—');
+  set$('s-met',met+(rows.length?` / ${rows.length}`:''));
+}
+
+function buildPunchHTML(punches, isToday) {
+  if (!punches?.length) return '<div class="p-empty">No punch records</div>';
+  const sorted=[...punches].sort((a,b)=>new Date(a.in)-new Date(b.in));
+  const now=new Date();
+  return `<table class="ptable">
+    <thead><tr><th>#</th><th>Office / location</th><th>Punch In</th><th>Punch Out</th><th>Duration</th></tr></thead>
+    <tbody>${sorted.map((p,i)=>{
+      const inT=p.in&&p.in!=='Missing'?new Date(p.in):null;
+      const outT=p.out&&p.out!=='Missing'?new Date(p.out):null;
+      const live=isToday&&!outT;
+      const effOut=live?now:outT;
+      const dur=(inT&&effOut)?Math.max(0,Math.floor((effOut-inT)/1000)):null;
+      const next=sorted[i+1];
+      const nextIn=next?.in&&next.in!=='Missing'?new Date(next.in):null;
+      const away=outT&&nextIn?Math.max(0,Math.floor((nextIn-outT)/1000)):null;
+      return `<tr>
+        <td><span class="p-idx">${i+1}</span></td>
+        <td>${officeLabel(p)}</td>
+        <td class="t-in">${inT?fmtTime(inT):'—'}</td>
+        <td class="${outT?'t-out':live?'t-live':'t-miss'}">${outT?fmtTime(outT):live?'Active':'—'}</td>
+        <td class="t-dur">${dur!=null?fmtDur(dur):'—'}</td>
+      </tr>${away!=null?`<tr class="away-row"><td></td><td colspan="3">Break · ${fmtTime(outT)} – ${fmtTime(nextIn)}</td><td class="t-dur">${fmtDur(away)}</td></tr>`:''}`;
+    }).join('')}</tbody>
+  </table>`;
+}
+
+function punchUrl(date) {
+  return window.empNumId
+    ? `/api/punches?id=${encodeURIComponent(window.empNumId)}&date=${encodeURIComponent(date)}`
+    : `/api/punches?employeeId=${encodeURIComponent(empId)}&date=${encodeURIComponent(date)}`;
+}
+async function loadPunchesForDate(date) {
+  const response=await fetch(punchUrl(date),{headers:getHeaders()});
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const json=await response.json();
+  return json?.data||(Array.isArray(json)?json:[]);
+}
+
+window.toggleRow = async function(uid, rd) {
+  const row=document.getElementById(uid);
+  const sub=document.getElementById(uid+'-sub');
+  if (!row||!sub) return;
+  const wasOpen=sub.classList.contains('open');
+  document.querySelectorAll('.sub-row.open').forEach(r=>r.classList.remove('open'));
+  document.querySelectorAll('.dr.expanded').forEach(r=>r.classList.remove('expanded'));
+  if (!wasOpen) {
+    sub.classList.add('open'); row.classList.add('expanded');
+    if (Object.prototype.hasOwnProperty.call(punchMap,rd)) return;
+    const content=sub.querySelector('.punch-details');
+    if (content) content.innerHTML='<div class="p-empty">Loading punch details...</div>';
+    const epoch=accountEpoch;
+    try {
+      const punches=await loadPunchesForDate(rd);
+      if (epoch!==accountEpoch) return;
+      punchMap[rd]=punches;
+      const day=allHistory.find(d=>(d.date||'').slice(0,10)===rd);
+      if (day) {
+        const totals=calcGB(punches,rd===todayStr);
+        day._grossSecs=totals.grossSecs; day._breakSecs=totals.breakSecs;
+        if (row.children[2]) row.children[2].textContent=fmtDur(totals.grossSecs);
+        if (row.children[3]) row.children[3].textContent=fmtDur(totals.breakSecs);
+      }
+      if (content) content.innerHTML=buildPunchHTML(punches,rd===todayStr);
+    } catch (error) {
+      if (epoch===accountEpoch && content) content.innerHTML='<div class="p-empty">Could not load punch details. Expand this day to retry.</div>';
+      delete punchMap[rd];
+    }
+  }
+};
+
+/* ══════════════════════════════════════════════
+   FETCH SUMMARY
+══════════════════════════════════════════════ */
+async function fetchSummary() {
+  const epoch=accountEpoch;
+  const sb=document.getElementById('status-badge');
+  if(sb){sb.className='badge b-muted';sb.textContent='Loading...';}
+  try {
+    const headers=getHeaders();
+    const now=new Date();
+    const y=now.getFullYear(), m=now.getMonth()+1;
+    todayStr=`${y}-${pad(m)}-${pad(now.getDate())}`;
+
+    const [aRes,todayRes]=await Promise.all([
+      fetch(`/api/attendance?employeeId=${encodeURIComponent(empId)}&month=${m}&year=${y}`,{headers}),
+      loadPunchesForDate(todayStr),
+    ]);
+    if (epoch!==accountEpoch) return;
+    if (!aRes.ok) throw new Error(`Attendance API returned HTTP ${aRes.status}`);
+    const aJson=await aRes.json();
+    allHistory=aJson.data||[];
+    punchMap={[todayStr]:todayRes};
+    renderHistory(allHistory);
+    renderToday(todayRes);
+  } catch(e) {
+    if (epoch!==accountEpoch) return;
+    stopTimer();
+    const sb=document.getElementById('status-badge');
+    const noServer=e instanceof TypeError&&/fetch/i.test(e.message);
+    if(sb){sb.className='badge b-red';sb.textContent=noServer?'Server unavailable':'Data error';}
+    setLoginMsg('login-err', noServer
+      ? 'Dashboard server is not responding at localhost:8002. Restart it with: python3 server.py'
+      : `Could not render attendance data: ${e.message}`);
+    console.error(e);
+  }
+}
+
+/* ══════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════ */
+refreshHoursUI();
+renderAccountChoices();
+updateAutoLabel();
+fetchProfile();   // → auto-login if creds stored → fetchSummary
+</script>
+</body>
+</html>
