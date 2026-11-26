@@ -21,8 +21,8 @@ PMS_PUNCH_DETAIL_URL= f"{PMS_API_BASE}/Attendance/GetAttendanceEntries"
 
 PMS_LOGIN_URL = f"{PMS_API_BASE}/SignIn/Login"
 
-PORT = 8002
-
+# PORT = 8002
+PORT = int(os.environ.get("PORT", 8002))
 
 class PMSProxyHandler(SimpleHTTPRequestHandler):
 
