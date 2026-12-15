@@ -26,6 +26,13 @@ PORT = int(os.environ.get("PORT", 8002))
 
 class PMSProxyHandler(SimpleHTTPRequestHandler):
 
+    def end_headers(self):
+        if not self.path.startswith("/api/"):
+            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+            self.send_header("Pragma", "no-cache")
+            self.send_header("Expires", "0")
+        super().end_headers()
+
     # ── CORS pre-flight ────────────────────────────────────────
     def do_OPTIONS(self):
         self.send_response(204)
